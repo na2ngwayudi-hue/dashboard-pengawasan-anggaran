@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CostGuard.CKP - Dashboard Pengawasan Anggaran</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- SheetJS untuk membaca file Excel (.xlsx) langsung di browser -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; background-color: #f1f5f9; }
+    .card { background: white; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); border: 1px solid #e2e8f0; }
+  </style>
+</head>
+<body class="text-slate-800">
+
+  <!-- Header -->
+  <header class="bg-emerald-900 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row justify-between items-center gap-4">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="bg-emerald-500 text-emerald-950 font-bold px-2.5 py-0.5 rounded text-sm">CostGuard.CKP</span>
+          <h1 class="text-xl font-bold tracking-tight">Dashboard Pengawasan Anggaran Barang & Jasa</h1>
+        </div>
+        <p class="text-emerald-200 text-xs mt-1">Kebun Sei Silau (1KSL) • Tahun Anggaran 2026</p>
+      </div>
+      
+      <!-- Tombol Upload Excel untuk Update Data Real-Time -->
+      <div class="flex items-center gap-3">
+        <label class="cursor-pointer bg-emerald-600 hover:bg-emerald-500 transition px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 shadow">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+          <span>Update Data (.xlsx)</span>
+          <input type="file" id="excelUpload" accept=".xlsx, .xls" class="hidden" />
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Filter Bar -->
+    <div class="card p-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex flex-wrap items-center gap-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Filter Kategori</label>
+          <select id="filterKategori" class="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-emerald-500 outline-none">
+            <option value="ALL">Semua Kategori</option>
+            <option value="TM. Kelapa Sawit">TM. Kelapa Sawit</option>
+            <option value="TM. Karet">TM. Karet</option>
+            <option value="Overhead">Overhead</option>
+            <option value="Admi. Umum">Admi. Umum</option>
+            <option value="Pabrik Karet">Pabrik Karet</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Filter PIC</label>
+          <select id="filterPIC" class="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-emerald-500 outline-none">
+            <option value="ALL">Semua PIC</option>
+            <option value="Tanaman">Tanaman</option>
+            <option value="Teknik">Teknik</option>
+            <option value="Pabrik">Pabrik</option>
+            <option value="ATU">ATU</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Status Anggaran</label>
+          <select id="filterStatus" class="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-emerald-500 outline-none">
+            <option value="ALL">Semua Status</option>
+            <option value="Over Budget">Over Budget</option>
+            <option value="Process">Process</option>
+            <option value="No Request">No Request</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="text-right">
+        <span id="dataSourceBadge" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
+          ● Data Aktif: Snapshot Prototipe 2026
+        </span>
+      </div>
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="card p-5 border-l-4 border-l-blue-600">
+        <p class="text-xs font-semibold text-slate-500 uppercase">Total Anggaran (RKAP)</p>
+        <p id="kpiAnggaran" class="text-2xl font-bold text-slate-800 mt-1">Rp 54,94 M</p>
+        <p id="kpiAnggaranFull" class="text-xs text-slate-400 mt-1">Rp 54.941.618.000</p>
+      </div>
+
+      <div class="card p-5 border-l-4 border-l-emerald-600">
+        <p class="text-xs font-semibold text-slate-500 uppercase">Realisasi Permintaan</p>
+        <p id="kpiRealisasi" class="text-2xl font-bold text-emerald-700 mt-1">Rp 40,78 M</p>
+        <p id="kpiRealisasiFull" class="text-xs text-slate-400 mt-1">Rp 40.779.593.447</p>
+      </div>
+
+      <div class="card p-5 border-l-4 border-l-amber-500">
+        <p class="text-xs font-semibold text-slate-500 uppercase">Sisa Anggaran Tersedia</p>
+        <p id="kpiSisa" class="text-2xl font-bold text-amber-600 mt-1">Rp 14,16 M</p>
+        <p id="kpiSisaFull" class="text-xs text-slate-400 mt-1">Rp 14.162.024.553</p>
+      </div>
+
+      <div class="card p-5 border-l-4 border-l-purple-600">
+        <p class="text-xs font-semibold text-slate-500 uppercase">Tingkat Serapan & Alert</p>
+        <div class="flex items-baseline gap-2 mt-1">
+          <p id="kpiSerapan" class="text-2xl font-bold text-purple-700">74,22%</p>
+          <span id="kpiOverCount" class="text-xs font-semibold px-2 py-0.5 rounded bg-red-100 text-red-700">4 Over Budget</span>
+        </div>
+        <p id="kpiTxCount" class="text-xs text-slate-400 mt-1">116 Dokumen Permintaan</p>
+      </div>
+    </div>
+
+    <!-- Charts Section -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <!-- Bar Chart Perbandingan Anggaran vs Realisasi -->
+      <div class="card p-5 lg:col-span-2">
+        <h2 class="text-base font-bold text-slate-800 mb-4">Anggaran vs Realisasi Permintaan per Kategori (Juta Rp)</h2>
+        <div class="h-72">
+          <canvas id="kategoriChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Doughnut Chart Distribusi per PIC -->
+      <div class="card p-5">
+        <h2 class="text-base font-bold text-slate-800 mb-4">Proporsi Nilai Permintaan per PIC</h2>
+        <div class="h-72">
+          <canvas id="picChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tabel Pengawasan per Cost Element -->
+    <div class="card overflow-hidden">
+      <div class="p-5 border-b border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+        <div>
+          <h2 class="text-base font-bold text-slate-800">Rincian Pengawasan per Cost Element</h2>
+          <p class="text-xs text-slate-500">Monitoring pagu anggaran, realisasi s.d. bulan ini, sisa saldo, dan status pengendalian</p>
+        </div>
+        <input type="text" id="searchCostElement" placeholder="Cari Cost Element / Uraian..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm w-full sm:w-64 outline-none focus:ring-2 focus:ring-emerald-500" />
+      </div>
+      <div class="overflow-x-auto max-h-96">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200 sticky top-0">
+            <tr>
+              <th class="px-4 py-3">Kategori</th>
+              <th class="px-4 py-3">Cost Element</th>
+              <th class="px-4 py-3">Uraian Pekerjaan</th>
+              <th class="px-4 py-3 text-right">Anggaran 2026</th>
+              <th class="px-4 py-3 text-right">Realisasi Sd.</th>
+              <th class="px-4 py-3 text-right">Sisa Anggaran</th>
+              <th class="px-4 py-3 text-center">Serapan</th>
+              <th class="px-4 py-3 text-center">Status</th>
+            </tr>
+          </thead>
+          <tbody id="tablePengawasanBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Tabel Log Permintaan Terbaru -->
+    <div class="card overflow-hidden">
+      <div class="p-5 border-b border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+        <div>
+          <h2 class="text-base font-bold text-slate-800">Log Transaksi Permintaan Anggaran</h2>
+          <p class="text-xs text-slate-500">Daftar permintaan pemakaian anggaran (PPAB / DPBB / P4T) & deteksi duplikasi</p>
+        </div>
+        <input type="text" id="searchPermintaan" placeholder="Cari Nomor / Objek Pekerjaan..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm w-full sm:w-64 outline-none focus:ring-2 focus:ring-emerald-500" />
+      </div>
+      <div class="overflow-x-auto max-h-96">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200 sticky top-0">
+            <tr>
+              <th class="px-4 py-3">Tanggal</th>
+              <th class="px-4 py-3">No. Permintaan</th>
+              <th class="px-4 py-3">Kategori</th>
+              <th class="px-4 py-3">Cost Element</th>
+              <th class="px-4 py-3">Objek Pekerjaan</th>
+              <th class="px-4 py-3">PIC</th>
+              <th class="px-4 py-3 text-right">Nilai (Rp)</th>
+              <th class="px-4 py-3 text-center">Validasi</th>
+            </tr>
+          </thead>
+          <tbody id="tablePermintaanBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    // Data Snapshot Awal dari Prototipe Excel
+    let budgetData = [
+      { kategori: "TM. Karet", ce: "90021010KR", uraian: "kr.Gaji dan Tunj. Kary. Pimpinan", anggaran: 0, realisasi: 0, sisa: 0, status: "No Request" },
+      { kategori: "TM. Karet", ce: "90021013KR", uraian: "kr.Pemel. Tan. Menghasilkan", anggaran: 1871897000, realisasi: 485486162, sisa: 1386410838, status: "Process" },
+      { kategori: "TM. Karet", ce: "90021011KR", uraian: "kr.Pemupukan", anggaran: 0, realisasi: 0, sisa: 0, status: "No Request" },
+      { kategori: "TM. Karet", ce: "90021012KR", uraian: "kr.Panen", anggaran: 4584322000, realisasi: 4759455314, sisa: -175133314, status: "Over Budget" },
+      { kategori: "TM. Karet", ce: "90021014KR", uraian: "kr.Pengangkutan ke Pabrik", anggaran: 1286603000, realisasi: 1008153000, sisa: 278450000, status: "Process" },
+      { kategori: "TM. Kelapa Sawit", ce: "90021010KS", uraian: "ks.Gaji dan Tunj. Kary. Pimpinan", anggaran: 0, realisasi: 0, sisa: 0, status: "No Request" },
+      { kategori: "TM. Kelapa Sawit", ce: "90021013KS", uraian: "ks.Pemel. Tan. Menghasilkan", anggaran: 8984705000, realisasi: 2607064433, sisa: 6377640567, status: "Process" },
+      { kategori: "TM. Kelapa Sawit", ce: "90021011KS", uraian: "ks.Pemupukan", anggaran: 30326451000, realisasi: 27692188146, sisa: 2634262854, status: "Process" },
+      { kategori: "TM. Kelapa Sawit", ce: "90021012KS", uraian: "ks.Panen", anggaran: 522208000, realisasi: 4907199, sisa: 517300801, status: "Process" },
+      { kategori: "TM. Kelapa Sawit", ce: "90021014KS", uraian: "ks.Pengangkutan ke Pabrik", anggaran: 3154770000, realisasi: 2681555000, sisa: 473215000, status: "Process" },
+      { kategori: "Overhead", ce: "90021032", uraian: "ov.Beban Pemel. bangunan rumah", anggaran: 365410000, realisasi: 18631917, sisa: 346778083, status: "Process" },
+      { kategori: "Overhead", ce: "90021025", uraian: "ov.Beban Pemel. bangunan Perusahaan", anggaran: 292359000, realisasi: 112110148, sisa: 180248852, status: "Process" },
+      { kategori: "Overhead", ce: "90021027", uraian: "ov.Pemel. Jalan, Jembatan & Saluran Air", anggaran: 132868000, realisasi: 0, sisa: 132868000, status: "Process" },
+      { kategori: "Overhead", ce: "90021021", uraian: "ov.Beban Keamanan dan Pam Swakarsa", anggaran: 720958000, realisasi: 0, sisa: 720958000, status: "Process" },
+      { kategori: "Overhead", ce: "90021024", uraian: "ov.Beban Penerangan", anggaran: 391720000, realisasi: 17359136, sisa: 374360864, status: "Process" },
+      { kategori: "Admi. Umum", ce: "AU13", uraian: "ad.ISO", anggaran: 6708000, realisasi: 2248472, sisa: 4459528, status: "Process" },
+      { kategori: "Admi. Umum", ce: "AU14", uraian: "ad.ISPO", anggaran: 150862000, realisasi: 37267009, sisa: 113594991, status: "Process" },
+      { kategori: "Admi. Umum", ce: "AU16", uraian: "ad.SMK3", anggaran: 180121000, realisasi: 9459324, sisa: 170661676, status: "Process" },
+      { kategori: "Admi. Umum", ce: "AU26", uraian: "ad.Pemel. Alat Inventaris Kecil", anggaran: 14100000, realisasi: 21905850, sisa: -7805850, status: "Over Budget" },
+      { kategori: "Admi. Umum", ce: "AU28", uraian: "ad.Pemak. Inventaris Kecil", anggaran: 16800000, realisasi: 22723731, sisa: -5923731, status: "Over Budget" },
+      { kategori: "Admi. Umum", ce: "AU45", uraian: "ad.Beban Instansi Terkait", anggaran: 20073000, realisasi: 0, sisa: 20073000, status: "Process" },
+      { kategori: "Admi. Umum", ce: "AU53", uraian: "ad.Beban Konsumsi", anggaran: 80520000, realisasi: 44700871, sisa: 35819129, status: "Process" },
+      { kategori: "Admi. Umum", ce: "AU54", uraian: "ad.Alat Tulis Kantor", anggaran: 148603000, realisasi: 44532204, sisa: 104070796, status: "Process" },
+      { kategori: "Pabrik Karet", ce: "51100061", uraian: "pb.Bahan Baku Kimia dan Pelengkap", anggaran: 657883000, realisasi: 678677916, sisa: -20794916, status: "Over Budget" },
+      { kategori: "Pabrik Karet", ce: "51100609", uraian: "pb.Bahan Bakar dan Pelumas", anggaran: 583161000, realisasi: 442038330, sisa: 141122670, status: "Process" },
+      { kategori: "Pabrik Karet", ce: "51100601", uraian: "pb.Biaya Penerangan dan Air", anggaran: 145152000, realisasi: 36449570, sisa: 108702430, status: "Process" },
+      { kategori: "Pabrik Karet", ce: "90021004", uraian: "pb.Biaya Pemeliharaan", anggaran: 25339000, realisasi: 428571, sisa: 24910429, status: "Process" },
+      { kategori: "Pabrik Karet", ce: "51100054", uraian: "pb.Biaya Pengepakan", anggaran: 278025000, realisasi: 52251144, sisa: 225773856, status: "Process" }
+    ];
+
+    let permintaanData = [
+      { tanggal: "2025-11-18", nomor: "PPAB/35/2026", kategori: "TM. Kelapa Sawit", ce: "90021013KS", objek: "Rehabilitasi Jalan TM Kelapa Sawit dengan Batu Pitrun dan Alat Berat Tahun 2026", pic: "Teknik", nilai: 947569202, status: "Aman" },
+      { tanggal: "2025-12-01", nomor: "PPAB/66/2026", kategori: "TM. Kelapa Sawit", ce: "90021011KS", objek: "Sewa Alat Spreader Untuk Menabur Pupuk di TM K.Sawit Tahun 2026", pic: "Teknik", nilai: 141599214, status: "Aman" },
+      { tanggal: "2026-03-10", nomor: "PPAB/76/2026", kategori: "TM. Kelapa Sawit", ce: "90021013KS", objek: "Sewa Alat Berat Excavator Untuk Pembuatan Parit di TM Kelapa Sawit 1KSL tahun 2026", pic: "Teknik", nilai: 120238830, status: "Aman" },
+      { tanggal: "2026-06-23", nomor: "P4T/01/2026", kategori: "Admi. Umum", ce: "AU26", objek: "Kalibrasi/Terra Ulang Timbangan, Flow Meter Minyak dan Air", pic: "Teknik", nilai: 21905850, status: "Aman" },
+      { tanggal: "2026-09-28", nomor: "P4T/02/2026", kategori: "Pabrik Karet", ce: "51100601", objek: "Penggantian Spare Part Mesin Listrik Deutz 100 KVA", pic: "Teknik", nilai: 33519170, status: "Aman" },
+      { tanggal: "2026-01-13", nomor: "DPBB/25/2026", kategori: "Overhead", ce: "90021025", objek: "KEBUTUHAN PEMBUATAN PALANG PORTAL AREAL AFDELING V 1KSL", pic: "ATU", nilai: 23371161, status: "Aman" },
+      { tanggal: "2026-02-12", nomor: "DPBB/28/2026", kategori: "Admi. Umum", ce: "AU53", objek: "KEBUTUHAN PERLENGKAPAN RAMADHAN 1447 H/2026 M", pic: "ATU", nilai: 44700871, status: "Aman" },
+      { tanggal: "2026-05-08", nomor: "DPBB/50/2026", kategori: "TM. Kelapa Sawit", ce: "90021013KS", objek: "KEBUTUHAN PEMBUATAN RUMAH ELAEIDOBIUS DI AFDELING II KEBUN SEI SILAU", pic: "ATU", nilai: 14715903, status: "Aman" }
+    ];
+
+    const picSummarySnapshot = {
+      "Tanaman": 37991398438,
+      "Teknik": 1264832266,
+      "Pabrik": 1164553479,
+      "ATU": 358809264
+    };
+
+    const formatRp = (num) => "Rp " + Math.round(num).toLocaleString("id-ID");
+    const formatMiliar = (num) => {
+      if (Math.abs(num) >= 1e9) return "Rp " + (num / 1e9).toFixed(2).replace(".", ",") + " M";
+      if (Math.abs(num) >= 1e6) return "Rp " + (num / 1e6).toFixed(1).replace(".", ",") + " Jt";
+      return formatRp(num);
+    };
+
+    let chartKategori = null;
+    let chartPIC = null;
+
+    function updateDashboard() {
+      const katFilter = document.getElementById("filterKategori").value;
+      const picFilter = document.getElementById("filterPIC").value;
+      const statusFilter = document.getElementById("filterStatus").value;
+      const searchCE = document.getElementById("searchCostElement").value.toLowerCase();
+      const searchPerm = document.getElementById("searchPermintaan").value.toLowerCase();
+
+      // Filter Budget Data
+      const filteredBudget = budgetData.filter(item => {
+        const matchKat = katFilter === "ALL" || item.kategori === katFilter;
+        const matchStat = statusFilter === "ALL" || item.status === statusFilter;
+        const matchText = item.ce.toLowerCase().includes(searchCE) || item.uraian.toLowerCase().includes(searchCE);
+        return matchKat && matchStat && matchText;
+      });
+
+      // Hitung KPI
+      const totAnggaran = filteredBudget.reduce((acc, x) => acc + x.anggaran, 0);
+      const totRealisasi = filteredBudget.reduce((acc, x) => acc + x.realisasi, 0);
+      const totSisa = totAnggaran - totRealisasi;
+      const serapanPct = totAnggaran > 0 ? ((totRealisasi / totAnggaran) * 100).toFixed(2) : "0.00";
+      const overCount = filteredBudget.filter(x => x.status === "Over Budget").length;
+
+      document.getElementById("kpiAnggaran").innerText = formatMiliar(totAnggaran);
+      document.getElementById("kpiAnggaranFull").innerText = formatRp(totAnggaran);
+      document.getElementById("kpiRealisasi").innerText = formatMiliar(totRealisasi);
+      document.getElementById("kpiRealisasiFull").innerText = formatRp(totRealisasi);
+      document.getElementById("kpiSisa").innerText = formatMiliar(totSisa);
+      document.getElementById("kpiSisaFull").innerText = formatRp(totSisa);
+      document.getElementById("kpiSerapan").innerText = serapanPct.replace(".", ",") + "%";
+      document.getElementById("kpiOverCount").innerText = `${overCount} Over Budget`;
+
+      // Render Tabel Pengawasan
+      const tbodyPeng = document.getElementById("tablePengawasanBody");
+      tbodyPeng.innerHTML = filteredBudget.map(row => {
+        const pct = row.anggaran > 0 ? ((row.realisasi / row.anggaran) * 100).toFixed(1) + "%" : "-";
+        let badgeClass = "bg-slate-100 text-slate-600";
+        if (row.status === "Over Budget") badgeClass = "bg-red-100 text-red-700 font-bold";
+        else if (row.status === "Process") badgeClass = "bg-emerald-100 text-emerald-700 font-medium";
+
+        return `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="px-4 py-2.5 font-medium text-slate-700">${row.kategori}</td>
+            <td class="px-4 py-2.5 font-mono text-xs text-slate-600">${row.ce}</td>
+            <td class="px-4 py-2.5">${row.uraian}</td>
+            <td class="px-4 py-2.5 text-right font-mono">${formatRp(row.anggaran)}</td>
+            <td class="px-4 py-2.5 text-right font-mono">${formatRp(row.realisasi)}</td>
+            <td class="px-4 py-2.5 text-right font-mono ${row.sisa < 0 ? 'text-red-600 font-bold' : ''}">${formatRp(row.sisa)}</td>
+            <td class="px-4 py-2.5 text-center text-xs font-semibold">${pct}</td>
+            <td class="px-4 py-2.5 text-center"><span class="px-2.5 py-0.5 rounded-full text-xs ${badgeClass}">${row.status}</span></td>
+          </tr>
+        `;
+      }).join("");
+
+      // Filter Permintaan Data
+      const filteredPerm = permintaanData.filter(item => {
+        const matchKat = katFilter === "ALL" || item.kategori === katFilter;
+        const matchPIC = picFilter === "ALL" || item.pic === picFilter;
+        const matchText = item.nomor.toLowerCase().includes(searchPerm) || item.objek.toLowerCase().includes(searchPerm);
+        return matchKat && matchPIC && matchText;
+      });
+
+      const tbodyPerm = document.getElementById("tablePermintaanBody");
+      tbodyPerm.innerHTML = filteredPerm.map(row => {
+        const isDup = row.status.toLowerCase() === "duplikat";
+        return `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="px-4 py-2.5 text-xs text-slate-500 whitespace-nowrap">${row.tanggal}</td>
+            <td class="px-4 py-2.5 font-mono text-xs font-semibold text-blue-700">${row.nomor}</td>
+            <td class="px-4 py-2.5 text-xs">${row.kategori}</td>
+            <td class="px-4 py-2.5 font-mono text-xs">${row.ce}</td>
+            <td class="px-4 py-2.5">${row.objek}</td>
+            <td class="px-4 py-2.5"><span class="px-2 py-0.5 bg-slate-100 rounded text-xs font-medium">${row.pic}</span></td>
+            <td class="px-4 py-2.5 text-right font-mono font-medium">${formatRp(row.nilai)}</td>
+            <td class="px-4 py-2.5 text-center">
+              <span class="px-2 py-0.5 rounded-full text-xs ${isDup ? 'bg-amber-100 text-amber-800 font-bold' : 'bg-emerald-100 text-emerald-700'}">
+                ${row.status || 'Aman'}
+              </span>
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      renderCharts();
+    }
+
+    function renderCharts() {
+      const categories = ["TM. Kelapa Sawit", "TM. Karet", "Overhead", "Admi. Umum", "Pabrik Karet"];
+      const angPerCat = categories.map(c => budgetData.filter(x => x.kategori === c).reduce((a, b) => a + b.anggaran, 0) / 1e6);
+      const realPerCat = categories.map(c => budgetData.filter(x => x.kategori === c).reduce((a, b) => a + b.realisasi, 0) / 1e6);
+
+      if (chartKategori) chartKategori.destroy();
+      chartKategori = new Chart(document.getElementById("kategoriChart"), {
+        type: "bar",
+        data: {
+          labels: categories,
+          datasets: [
+            { label: "Anggaran RKAP (Juta Rp)", data: angPerCat, backgroundColor: "#cbd5e1", borderRadius: 6 },
+            { label: "Realisasi Permintaan (Juta Rp)", data: realPerCat, backgroundColor: "#059669", borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: "top" } },
+          scales: { y: { beginAtZero: true } }
+        }
+      });
+
+      if (chartPIC) chartPIC.destroy();
+      chartPIC = new Chart(document.getElementById("picChart"), {
+        type: "doughnut",
+        data: {
+          labels: Object.keys(picSummarySnapshot),
+          datasets: [{
+            data: Object.values(picSummarySnapshot),
+            backgroundColor: ["#059669", "#2563eb", "#d97706", "#7c3aed"]
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: "bottom" } }
+        }
+      });
+    }
+
+    // Event Listeners Filter
+    ["filterKategori", "filterPIC", "filterStatus"].forEach(id => {
+      document.getElementById(id).addEventListener("change", updateDashboard);
+    });
+    ["searchCostElement", "searchPermintaan"].forEach(id => {
+      document.getElementById(id).addEventListener("input", updateDashboard);
+    });
+
+    // Fitur Upload Excel Langsung di Browser
+    document.getElementById("excelUpload").addEventListener("change", function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        const data = new Uint8Array(evt.target.result);
+        const workbook = XLSX.read(data, { type: "array" });
+
+        // Parsing Sheet Pengawasan
+        if (workbook.Sheets["Pengawasan"]) {
+          const rows = XLSX.utils.sheet_to_json(workbook.Sheets["Pengawasan"], { header: 1 });
+          const parsedBudget = [];
+          let currentCat = "";
+          for (let i = 4; i < rows.length; i++) {
+            const r = rows[i];
+            if (!r || r.length < 4) continue;
+            const uraian = String(r[3] || "").trim();
+            if (uraian.includes("Tanaman Menghasilkan Karet")) { currentCat = "TM. Karet"; continue; }
+            if (uraian.includes("Tanaman Menghasilkan Kelapa Sawit")) { currentCat = "TM. Kelapa Sawit"; continue; }
+            if (uraian.includes("Beban Overhead")) { currentCat = "Overhead"; continue; }
+            if (uraian.includes("Beban Administrasi Umum")) { currentCat = "Admi. Umum"; continue; }
+            if (uraian.includes("Beban Pengolahan Karet")) { currentCat = "Pabrik Karet"; continue; }
+
+            if (r[1] && uraian && currentCat && !["TM. Karet", "TM. Kelapa Sawit", "Overhead", "Admi. Umum", "Pabrik Karet"].includes(uraian)) {
+              parsedBudget.push({
+                kategori: currentCat,
+                ce: String(r[2] || "-").trim(),
+                uraian: uraian,
+                anggaran: Number(r[4]) || 0,
+                realisasi: Number(r[8]) || 0,
+                sisa: Number(r[9]) || 0,
+                status: String(r[10] || "Process").trim()
+              });
+            }
+          }
+          if (parsedBudget.length > 0) budgetData = parsedBudget;
+        }
+
+        // Parsing Sheet Permintaan
+        if (workbook.Sheets["Permintaan"]) {
+          const rowsP = XLSX.utils.sheet_to_json(workbook.Sheets["Permintaan"], { header: 1 });
+          const parsedPerm = [];
+          const catNorm = {
+            "TM Kelapa Sawit": "TM. Kelapa Sawit",
+            "TM. Sawit": "TM. Kelapa Sawit",
+            "TM Karet": "TM. Karet"
+          };
+          for (let i = 4; i < rowsP.length; i++) {
+            const r = rowsP[i];
+            if (r && r[5] && r[7]) {
+              const rawKat = String(r[3] || "").trim();
+              parsedPerm.push({
+                tanggal: String(r[4] || "").slice(0, 10),
+                nomor: String(r[6] || "-").trim(),
+                kategori: catNorm[rawKat] || rawKat,
+                ce: String(r[2] || "-").trim(),
+                objek: String(r[5] || "").trim(),
+                pic: String(r[8] || "-").trim(),
+                nilai: Number(r[7]) || 0,
+                status: String(r[9] || "Aman").trim()
+              });
+            }
+          }
+          if (parsedPerm.length > 0) {
+            permintaanData = parsedPerm;
+            document.getElementById("kpiTxCount").innerText = `${parsedPerm.length} Dokumen Permintaan`;
+          }
+        }
+
+        document.getElementById("dataSourceBadge").innerText = `● File Dimuat: ${file.name}`;
+        updateDashboard();
+      };
+      reader.readAsArrayBuffer(file);
+    });
+
+    // Inisialisasi awal
+    updateDashboard();
+  </script>
+</body>
+</html>
